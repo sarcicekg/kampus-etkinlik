@@ -8,7 +8,7 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// ADIM 4: Health-check endpoint'i
+// Health-check endpoint'i
 app.get("/health", (req, res) => {
   res.json({
     status: "ok",
@@ -17,12 +17,18 @@ app.get("/health", (req, res) => {
   });
 });
 
-// ADIM 7: Event Route Bağlantısı
+// Event Route Bağlantısı
 app.use("/events", eventRoutes);
 
 // Tanımsız adresler için 404 handler
 app.use((req, res) => {
   res.status(404).json({ error: { message: "Route not found" } });
+});
+
+// Merkezi hata yakalayıcı middleware
+app.use((err, req, res, next) => {
+  console.error(err.message);
+  res.status(500).json({ error: { message: "Server error" } });
 });
 
 export default app;

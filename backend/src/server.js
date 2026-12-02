@@ -1,4 +1,8 @@
 import "dotenv/config";
+if (!process.env.JWT_SECRET) {
+  console.error("HATA: JWT_SECRET ortam değişkeni tanımlı değil!");
+  process.exit(1);
+}
 import app from "./app.js";
 import { connectDatabase } from "./config/database.js";
 

@@ -1,5 +1,6 @@
 import express from "express";
 import cors from "cors";
+import authRoutes from "./routes/auth-routes.js";
 import eventRoutes from "./routes/event-routes.js";
 
 const app = express();
@@ -17,7 +18,8 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Event Route Bağlantısı
+// Route Bağlantıları
+app.use("/auth", authRoutes);
 app.use("/events", eventRoutes);
 
 // Tanımsız adresler için 404 handler

@@ -1,5 +1,5 @@
-// frontend/src/components/events/EventDetail.tsx
 import { Link } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 import type { CampusEvent } from "../../types/campus-event";
 import { formatDate } from "../../utils/format-date";
 
@@ -8,6 +8,9 @@ interface EventDetailProps {
 }
 
 function EventDetail({ event }: EventDetailProps) {
+  const { user } = useAuth();
+  const isOwner = Boolean(user && user._id === event.owner);
+
   return (
     <div className="detay-container">
       <figure>
@@ -59,9 +62,12 @@ function EventDetail({ event }: EventDetailProps) {
           <Link to="/events" className="btn-link">
             ← Listeye dön
           </Link>
-          <Link to={`/admin/${event.id}/edit`} className="btn-detay">
-            Bu etkinliği güncelle
-          </Link>
+
+          {isOwner && (
+            <Link to={`/admin/${event._id}/edit`} className="btn-detay">
+              Bu etkinliği güncelle
+            </Link>
+          )}
         </div>
       </div>
     </div>

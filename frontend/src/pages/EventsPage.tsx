@@ -1,41 +1,65 @@
-// frontend/src/pages/EventsPage.tsx
-import { useState } from "react";
-import { useEvents } from "../context/EventsContext";
-import type { Category } from "../types/campus-event";
-import { searchEvents, filterByCategory } from "../utils/filter-events";
+import { useEffect, useState } from "react";
 import EventFilter from "../components/events/EventFilter";
 import EventList from "../components/events/EventList";
+import { useEvents } from "../context/EventsContext";
+import type { EventCategory } from "../types/campus-event";
+
+const ALL_CATEGORIES: EventCategory[] = [
+  "Seminer",
+  "Atölye",
+  "Söyleşi",
+  "Yarışma",
+];
 
 export default function EventsPage() {
-  const { events } = useEvents();
+  const { events, loading, error, fetchEvents } = useEvents();
   const [searchText, setSearchText] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<Category | "">("");
-
-  const categories = Array.from(new Set(events.map((e) => e.category)));
-  const filteredEvents = filterByCategory(
-    searchEvents(events, searchText),
-    selectedCategory
+  const [selectedCategory, setSelectedCategory] = useState<EventCategory | "">(
+    "",
   );
+
+  useEffect(() => {
+    fetchEvents({
+      search: searchText,
+      category: selectedCategory,
+    });
+  }, [searchText, selectedCategory, fetchEvents]);
+
+  const hasFilter = Boolean(searchText.trim() || selectedCategory);
+  const emptyMessage = hasFilter
+    ? "Aramanıza uygun etkinlik bulunamadı."
+    : "Henüz etkinlik yok.";
 
   return (
     <section>
       <h2 className="bolum-baslik">Tüm Etkinlikler</h2>
+
       <EventFilter
         searchText={searchText}
         onSearchChange={setSearchText}
         selectedCategory={selectedCategory}
         onCategoryChange={setSelectedCategory}
-        categories={categories}
+        categories={ALL_CATEGORIES}
       />
-      <p style={{ marginBottom: "var(--bosluk-m)", fontWeight: "bold" }}>
-        {filteredEvents.length === 0
-          ? "Aramanıza uygun etkinlik bulunamadı."
-          : `${filteredEvents.length} etkinlik listeleniyor.`}
-      </p>
-      <EventList
-        events={filteredEvents}
-        emptyText="Aramanıza uygun etkinlik bulunamadı."
-      />
+
+      {loading && <p>Yükleniyor...</p>}
+
+      {!loading && error && (
+        <p role="alert" className="hata-metni">
+          {error}
+        </p>
+      )}
+
+      {!loading && !error && (
+        <>
+          {events.length > 0 && (
+            <p style={{ marginBottom: "var(--bosluk-m)", fontWeight: "bold" }}>
+              {events.length} etkinlik listeleniyor.
+            </p>
+          )}
+          <EventList events={events} emptyText={emptyMessage} />
+        </>
+      )}
     </section>
   );
 }

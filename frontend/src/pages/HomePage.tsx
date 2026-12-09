@@ -1,18 +1,44 @@
-// frontend/src/pages/HomePage.tsx
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { useEvents } from "../context/EventsContext";
+import { getApiErrorMessage } from "../api/client";
+import { getUpcomingEvents } from "../api/event-service";
 import EventList from "../components/events/EventList";
+import type { CampusEvent } from "../types/campus-event";
 
 export default function HomePage() {
-  const { events } = useEvents();
-  const upcomingEvents = [...events]
-    .sort((a, b) => a.date.localeCompare(b.date))
-    .slice(0, 2);
+  const [upcomingEvents, setUpcomingEvents] = useState<CampusEvent[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    setLoading(true);
+    setError("");
+    getUpcomingEvents()
+      .then((data) => setUpcomingEvents(data))
+      .catch((err) => setError(getApiErrorMessage(err)))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <section>
-      <h2 className="bolum-baslik">Yaklaşan 2 Etkinlik</h2>
-      <EventList events={upcomingEvents} isGrid2 />
+      <h2 className="bolum-baslik">Yaklaşan Etkinlikler</h2>
+
+      {loading && <p>Yükleniyor...</p>}
+
+      {!loading && error && (
+        <p role="alert" className="hata-metni">
+          {error}
+        </p>
+      )}
+
+      {!loading && !error && (
+        <EventList
+          events={upcomingEvents}
+          isGrid2
+          emptyText="Henüz etkinlik yok."
+        />
+      )}
+
       <div style={{ marginTop: "var(--bosluk-m)" }}>
         <Link to="/events" className="btn-link">
           Tüm etkinlikleri gör →

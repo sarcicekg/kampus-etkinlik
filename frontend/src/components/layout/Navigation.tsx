@@ -1,24 +1,53 @@
-// frontend/src/components/layout/Navigation.tsx
-import { NavLink } from "react-router-dom";
-
-const menuItems = [
-  { to: "/", label: "Ana Sayfa" },
-  { to: "/events", label: "Etkinlikler" },
-  { to: "/admin", label: "Yönetim" },
-  { to: "/login", label: "Giriş" },
-];
+import { NavLink, useNavigate } from "react-router-dom";
+import { useAuth } from "../../context/AuthContext";
 
 function Navigation() {
+  const { user, loading, logout } = useAuth();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    navigate("/");
+  }
+
   return (
     <nav className="menu" style={{ marginTop: "var(--bosluk-m)" }}>
       <ul>
-        {menuItems.map((item) => (
-          <li key={item.to}>
-            <NavLink to={item.to} end={item.to === "/"}>
-              {item.label}
-            </NavLink>
-          </li>
-        ))}
+        <li>
+          <NavLink to="/" end>
+            Ana Sayfa
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/events">Etkinlikler</NavLink>
+        </li>
+
+        {user ? (
+          <>
+            <li>
+              <NavLink to="/admin">Yönetim</NavLink>
+            </li>
+            <li>
+              <span>{user.name}</span>
+            </li>
+            <li>
+              <button type="button" onClick={handleLogout}>
+                Çıkış
+              </button>
+            </li>
+          </>
+        ) : (
+          !loading && (
+            <>
+              <li>
+                <NavLink to="/login">Giriş</NavLink>
+              </li>
+              <li>
+                <NavLink to="/register">Kayıt</NavLink>
+              </li>
+            </>
+          )
+        )}
       </ul>
     </nav>
   );

@@ -20,7 +20,7 @@ function EventList({
   return (
     <div className={`etkinlik-grid ${isGrid2 ? "ikili" : ""}`}>
       {events.map((event) => (
-        <EventCard key={event.id} event={event} />
+        <EventCard key={event._id} event={event} />
       ))}
     </div>
   );

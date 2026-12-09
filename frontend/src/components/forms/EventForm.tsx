@@ -1,12 +1,15 @@
-// frontend/src/components/forms/EventForm.tsx
 import { useState, type ChangeEvent, type FormEvent } from "react";
+import { getApiErrorMessage } from "../../api/client";
 import type { EventFormData } from "../../types/campus-event";
-import { validateEvent, type EventFormErrors } from "../../utils/validate-event";
+import {
+  validateEvent,
+  type EventFormErrors,
+} from "../../utils/validate-event";
 
 interface EventFormProps {
   initialData?: EventFormData;
   submitText?: string;
-  onSubmit: (data: EventFormData) => void;
+  onSubmit: (data: EventFormData) => Promise<void> | void;
 }
 
 const defaultData: EventFormData = {
@@ -27,26 +30,46 @@ function EventForm({
 }: EventFormProps) {
   const [data, setData] = useState<EventFormData>(initialData);
   const [errors, setErrors] = useState<EventFormErrors>({});
+  const [apiError, setApiError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
   function handleChange(
-    e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+    e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
   ) {
     const { name, value } = e.target;
     setData((prev) => ({ ...prev, [name]: value }));
   }
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setApiError("");
+
     const foundErrors = validateEvent(data);
     setErrors(foundErrors);
+    if (Object.keys(foundErrors).length > 0) return;
 
-    if (Object.keys(foundErrors).length === 0) {
-      onSubmit(data);
+    setSubmitting(true);
+    try {
+      await onSubmit(data);
+    } catch (err) {
+      setApiError(getApiErrorMessage(err));
+    } finally {
+      setSubmitting(false);
     }
   }
 
   return (
     <form className="form" onSubmit={handleSubmit} noValidate>
+      {apiError && (
+        <p
+          role="alert"
+          className="hata-metni"
+          style={{ fontWeight: "bold", marginBottom: "1rem" }}
+        >
+          {apiError}
+        </p>
+      )}
+
       <div className="form-group">
         <label htmlFor="title">Etkinlik Adı *</label>
         <input
@@ -77,7 +100,9 @@ function EventForm({
           <option value="Söyleşi">Söyleşi</option>
           <option value="Yarışma">Yarışma</option>
         </select>
-        {errors.category && <span className="hata-metni">{errors.category}</span>}
+        {errors.category && (
+          <span className="hata-metni">{errors.category}</span>
+        )}
       </div>
 
       <div className="form-group">
@@ -117,7 +142,9 @@ function EventForm({
           onChange={handleChange}
           aria-invalid={errors.location ? true : undefined}
         />
-        {errors.location && <span className="hata-metni">{errors.location}</span>}
+        {errors.location && (
+          <span className="hata-metni">{errors.location}</span>
+        )}
       </div>
 
       <div className="form-group">
@@ -131,7 +158,9 @@ function EventForm({
           onChange={handleChange}
           aria-invalid={errors.capacity ? true : undefined}
         />
-        {errors.capacity && <span className="hata-metni">{errors.capacity}</span>}
+        {errors.capacity && (
+          <span className="hata-metni">{errors.capacity}</span>
+        )}
       </div>
 
       <div className="form-group">
@@ -150,7 +179,9 @@ function EventForm({
       </div>
 
       <div>
-        <button type="submit">{submitText}</button>
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Gönderiliyor..." : submitText}
+        </button>
       </div>
     </form>
   );

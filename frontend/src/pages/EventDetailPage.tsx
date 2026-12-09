@@ -1,18 +1,52 @@
-// frontend/src/pages/EventDetailPage.tsx
-import { useParams } from "react-router-dom";
-import { useEvents } from "../context/EventsContext";
-import { findEventById } from "../utils/filter-events";
+import { useEffect, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+import { getApiErrorMessage } from "../api/client";
+import { getEventById } from "../api/event-service";
 import EventDetail from "../components/events/EventDetail";
-import NotFoundPage from "./NotFoundPage";
+import type { CampusEvent } from "../types/campus-event";
 
 export default function EventDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { events } = useEvents();
+  const [event, setEvent] = useState<CampusEvent | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  const event = findEventById(events, id ?? "");
+  useEffect(() => {
+    if (!id) {
+      setError("Kayıt bulunamadı.");
+      setLoading(false);
+      return;
+    }
 
-  if (!event) {
-    return <NotFoundPage />;
+    setLoading(true);
+    setError("");
+    getEventById(id)
+      .then((data) => setEvent(data))
+      .catch((err) => setError(getApiErrorMessage(err)))
+      .finally(() => setLoading(false));
+  }, [id]);
+
+  if (loading) {
+    return (
+      <section>
+        <p>Yükleniyor...</p>
+      </section>
+    );
+  }
+
+  if (error || !event) {
+    return (
+      <section>
+        <p role="alert" className="hata-metni">
+          {error || "Kayıt bulunamadı."}
+        </p>
+        <div style={{ marginTop: "var(--bosluk-m)" }}>
+          <Link to="/events" className="btn-link">
+            ← Listeye dön
+          </Link>
+        </div>
+      </section>
+    );
   }
 
   return (

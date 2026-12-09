@@ -1,6 +1,9 @@
-// frontend/src/pages/RegisterPage.tsx
+import axios from "axios";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { registerUser } from "../api/auth-service";
+import { getApiErrorMessage } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 
 interface RegisterErrors {
   name?: string;
@@ -15,12 +18,17 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [errors, setErrors] = useState<RegisterErrors>({});
-  const [sent, setSent] = useState(false);
+  const [apiError, setApiError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const found: RegisterErrors = {};
+    setApiError("");
 
+    const found: RegisterErrors = {};
     if (name.trim().length < 3) {
       found.name = "Ad soyad en az 3 karakter olmalıdır.";
     }
@@ -31,21 +39,46 @@ export default function RegisterPage() {
       found.password = "Şifre en az 6 karakter olmalıdır.";
     }
     if (password !== password2) {
-      found.password2 = "Şifreler birbiriyle eşleşmiyor.";
+      found.password2 = "Şifreler eşleşmiyor.";
     }
 
     setErrors(found);
-    setSent(Object.keys(found).length === 0);
+    if (Object.keys(found).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      await registerUser({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+      });
+      await login(email.trim(), password);
+      navigate("/admin");
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 409) {
+        setApiError("Bu e-posta zaten kayıtlı.");
+      } else {
+        setApiError(getApiErrorMessage(err));
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <section>
       <h2 className="bolum-baslik">Kayıt Ol</h2>
-      {sent && (
-        <p style={{ color: "green", fontWeight: "bold", marginBottom: "1rem" }}>
-          Kayıt başarılı! (Demo)
+
+      {apiError && (
+        <p
+          role="alert"
+          className="hata-metni"
+          style={{ fontWeight: "bold", marginBottom: "1rem" }}
+        >
+          {apiError}
         </p>
       )}
+
       <form className="form" onSubmit={handleSubmit} noValidate>
         <div className="form-group">
           <label htmlFor="name">Ad Soyad *</label>
@@ -80,9 +113,12 @@ export default function RegisterPage() {
             id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            placeholder="En az 6 karakter"
             aria-invalid={errors.password ? true : undefined}
           />
-          {errors.password && <span className="hata-metni">{errors.password}</span>}
+          {errors.password && (
+            <span className="hata-metni">{errors.password}</span>
+          )}
         </div>
 
         <div className="form-group">
@@ -92,14 +128,17 @@ export default function RegisterPage() {
             id="password2"
             value={password2}
             onChange={(e) => setPassword2(e.target.value)}
+            placeholder="Şifreyi tekrar girin"
             aria-invalid={errors.password2 ? true : undefined}
           />
-          {errors.password2 && <span className="hata-metni">{errors.password2}</span>}
+          {errors.password2 && (
+            <span className="hata-metni">{errors.password2}</span>
+          )}
         </div>
 
-        <div>
-          <button type="submit">Kayıt Ol</button>
-        </div>
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Kayıt yapılıyor..." : "Kayıt Ol"}
+        </button>
       </form>
 
       <div style={{ marginTop: "var(--bosluk-m)" }}>

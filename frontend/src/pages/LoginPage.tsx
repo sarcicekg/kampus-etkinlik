@@ -1,17 +1,26 @@
-// frontend/src/pages/LoginPage.tsx
+import axios from "axios";
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { getApiErrorMessage } from "../api/client";
+import { useAuth } from "../context/AuthContext";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errors, setErrors] = useState<{ email?: string; password?: string }>({});
-  const [sent, setSent] = useState(false);
+  const [errors, setErrors] = useState<{ email?: string; password?: string }>(
+    {},
+  );
+  const [apiError, setApiError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const found: { email?: string; password?: string } = {};
+    setApiError("");
 
+    const found: { email?: string; password?: string } = {};
     if (!email.includes("@")) {
       found.email = "Geçerli bir e-posta adresi girin.";
     }
@@ -20,17 +29,37 @@ export default function LoginPage() {
     }
 
     setErrors(found);
-    setSent(Object.keys(found).length === 0);
+    if (Object.keys(found).length > 0) return;
+
+    setSubmitting(true);
+    try {
+      await login(email.trim(), password);
+      navigate("/admin");
+    } catch (err) {
+      if (axios.isAxiosError(err) && err.response?.status === 401) {
+        setApiError("E-posta ya da şifre hatalı.");
+      } else {
+        setApiError(getApiErrorMessage(err));
+      }
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <section>
       <h2 className="bolum-baslik">Giriş Yap</h2>
-      {sent && (
-        <p style={{ color: "green", fontWeight: "bold", marginBottom: "1rem" }}>
-          Giriş başarılı! (Demo: Gerçek giriş altyapısı sonraki sprintlerde eklenecektir.)
+
+      {apiError && (
+        <p
+          role="alert"
+          className="hata-metni"
+          style={{ fontWeight: "bold", marginBottom: "1rem" }}
+        >
+          {apiError}
         </p>
       )}
+
       <form className="form" onSubmit={handleSubmit} noValidate>
         <div className="form-group">
           <label htmlFor="email">E-posta</label>
@@ -52,14 +81,17 @@ export default function LoginPage() {
             id="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            placeholder="En az 6 karakter"
             aria-invalid={errors.password ? true : undefined}
           />
-          {errors.password && <span className="hata-metni">{errors.password}</span>}
+          {errors.password && (
+            <span className="hata-metni">{errors.password}</span>
+          )}
         </div>
 
-        <div>
-          <button type="submit">Giriş Yap</button>
-        </div>
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Giriş yapılıyor..." : "Giriş Yap"}
+        </button>
       </form>
 
       <div
@@ -70,11 +102,11 @@ export default function LoginPage() {
           flexWrap: "wrap",
         }}
       >
-        <Link to="/forgot-password" className="btn-link">
-          Şifremi unuttum
-        </Link>
         <Link to="/register" className="btn-link">
           Hesabın yok mu? Kayıt ol
+        </Link>
+        <Link to="/forgot-password" className="btn-link">
+          Şifremi unuttum
         </Link>
       </div>
     </section>

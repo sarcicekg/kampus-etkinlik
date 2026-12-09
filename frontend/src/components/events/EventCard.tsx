@@ -1,4 +1,3 @@
-// frontend/src/components/events/EventCard.tsx
 import { Link } from "react-router-dom";
 import type { CampusEvent } from "../../types/campus-event";
 import { formatDate } from "../../utils/format-date";
@@ -25,7 +24,7 @@ function EventCard({ event }: EventCardProps) {
       </p>
       <p style={{ marginTop: "0.5rem" }}>{event.description}</p>
       <Link
-        to={`/events/${event.id}`}
+        to={`/events/${event._id}`}
         className="btn-detay"
         style={{ marginTop: "var(--bosluk-m)", display: "inline-block" }}
       >

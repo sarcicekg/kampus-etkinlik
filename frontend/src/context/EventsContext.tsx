@@ -1,67 +1,99 @@
-// frontend/src/context/EventsContext.tsx
-import { createContext, useContext, useState, type ReactNode } from "react";
-import type { CampusEvent, EventFormData, Category } from "../types/campus-event";
-import { events as initialEvents } from "../data/events";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
+import { getApiErrorMessage } from "../api/client";
+import {
+  createEvent,
+  deleteEvent,
+  getEvents,
+  updateEvent,
+  type EventQueryParams,
+} from "../api/event-service";
+import type { CampusEvent, EventPayload } from "../types/campus-event";
 
 interface EventsContextValue {
   events: CampusEvent[];
-  addEvent: (data: EventFormData) => void;
-  updateEvent: (id: string, data: EventFormData) => void;
-  deleteEvent: (id: string) => void;
+  loading: boolean;
+  error: string;
+  fetchEvents: (params?: EventQueryParams) => Promise<void>;
+  addEvent: (payload: EventPayload) => Promise<CampusEvent>;
+  editEvent: (
+    id: string,
+    payload: Partial<EventPayload>,
+  ) => Promise<CampusEvent>;
+  removeEvent: (id: string) => Promise<void>;
 }
 
-const EventsContext = createContext<EventsContextValue | null>(null);
-
-// Form verisini CampusEvent tipine dönüştüren yardımcı fonksiyon
-function toEvent(id: string, data: EventFormData): CampusEvent {
-  return {
-    id,
-    title: data.title.trim(),
-    category: data.category as Category,
-    date: data.date,
-    time: data.time,
-    location: data.location.trim(),
-    capacity: Number(data.capacity) || 0,
-    description: data.description.trim(),
-    image: data.image || "/afis.svg",
-  };
-}
+const EventsContext = createContext<EventsContextValue | undefined>(undefined);
 
 export function EventsProvider({ children }: { children: ReactNode }) {
-  const [events, setEvents] = useState<CampusEvent[]>(initialEvents);
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
 
-  // Ekleme
-  function addEvent(data: EventFormData) {
-    const newEvent = toEvent(`event-${Date.now()}`, data);
-    setEvents((prev) => [...prev, newEvent]);
+  const fetchEvents = useCallback(async (params?: EventQueryParams) => {
+    setLoading(true);
+    setError("");
+    try {
+      const data = await getEvents(params);
+      setEvents(data);
+    } catch (err) {
+      setError(getApiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchEvents();
+  }, [fetchEvents]);
+
+  async function addEvent(payload: EventPayload): Promise<CampusEvent> {
+    const created = await createEvent(payload);
+    setEvents((prev) => [...prev, created]);
+    return created;
   }
 
-  // Güncelleme
-  function updateEvent(id: string, data: EventFormData) {
-    setEvents((prev) =>
-      prev.map((e) => (e.id === id ? toEvent(id, data) : e))
-    );
+  async function editEvent(
+    id: string,
+    payload: Partial<EventPayload>,
+  ): Promise<CampusEvent> {
+    const updated = await updateEvent(id, payload);
+    setEvents((prev) => prev.map((item) => (item._id === id ? updated : item)));
+    return updated;
   }
 
-  // Silme
-  function deleteEvent(id: string) {
-    setEvents((prev) => prev.filter((e) => e.id !== id));
+  async function removeEvent(id: string): Promise<void> {
+    await deleteEvent(id);
+    setEvents((prev) => prev.filter((item) => item._id !== id));
   }
 
   return (
     <EventsContext.Provider
-      value={{ events, addEvent, updateEvent, deleteEvent }}
+      value={{
+        events,
+        loading,
+        error,
+        fetchEvents,
+        addEvent,
+        editEvent,
+        removeEvent,
+      }}
     >
       {children}
     </EventsContext.Provider>
   );
 }
 
-// Custom Hook (Sayfalardan context'i kolayca çağırmak için)
-export function useEvents() {
-  const value = useContext(EventsContext);
-  if (!value) {
-    throw new Error("useEvents bir EventsProvider içinde kullanılmalıdır.");
+export function useEvents(): EventsContextValue {
+  const ctx = useContext(EventsContext);
+  if (!ctx) {
+    throw new Error("useEvents must be used within an EventsProvider");
   }
-  return value;
+  return ctx;
 }
